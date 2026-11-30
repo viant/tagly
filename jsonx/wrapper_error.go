@@ -14,8 +14,17 @@ const (
 // Its private state is created only by the policy; the zero value is not public.
 // Syntax, conversion and configuration errors do not acquire this authority.
 type WrapperError struct {
-	kind   wrapperErrorKind
-	member string
+	kind         wrapperErrorKind
+	member       string
+	openEnvelope bool
+}
+
+// RequiredMember identifies a missing member of an explicitly open wrapper.
+func (e *WrapperError) RequiredMember() (string, bool) {
+	if e == nil || e.kind != wrapperRequiredMember || !e.openEnvelope {
+		return "", false
+	}
+	return e.member, true
 }
 
 // PublicMessage returns the bounded validation message. Consumers must recognize

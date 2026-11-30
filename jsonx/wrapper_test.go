@@ -132,3 +132,44 @@ func TestIntegerArrayWrapperDomainAndOwnership(t *testing.T) {
 		t.Fatalf("named integer slice: %s %v", got, err)
 	}
 }
+
+func TestWrapperIgnoresExtraMembersOnlyWhenRequested(t *testing.T) {
+	typ := reflect.TypeOf([]int{})
+	policy, err := Compile(`jsonx:"wrapper=ids,wrapperUnknown=ignore"`, typ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ raw, want, failure string }{
+		{`{"ids":[],"creativeIds":[7]}`, "[]", ""},
+		{`{"extra":{"ids":[99]},"IDS":[3]}`, "[3]", ""},
+		{`{"creativeIds":[7]}`, "", "ids is required"},
+		{`{"ids":null,"creativeIds":[7]}`, "", "ids is required"},
+		{`{"ids":[7],"other":2,"ids":[null]}`, "[7]", ""},
+		{`[7]`, "[7]", ""},
+	} {
+		got, _, err := policy.Apply([]byte(tc.raw))
+		if tc.failure != "" {
+			native, ok := err.(*WrapperError)
+			if !ok {
+				t.Fatalf("%s: expected native wrapper failure, got %T", tc.raw, err)
+			}
+			if member, ok := native.RequiredMember(); !ok || member != "ids" {
+				t.Errorf("%s: wrong declared member %q (%v)", tc.raw, member, ok)
+			}
+			if err == nil || err.Error() != tc.failure {
+				t.Errorf("%s: got %v, want %s", tc.raw, err, tc.failure)
+			}
+		} else if err != nil || string(got) != tc.want {
+			t.Errorf("%s: got %s, %v; want %s", tc.raw, got, err, tc.want)
+		}
+	}
+	if _, _, err := policy.ApplyStrict([]byte(`{"ids":[],"creativeIds":[7]}`)); err == nil || err.Error() != `json: unknown field "creativeIds"` {
+		t.Errorf("strict decoder accepted an additional member or returned the wrong error: %v", err)
+	}
+	if !policy.InputDomain().WrapperIgnoresUnknown {
+		t.Error("schema does not expose the opted-in wrapper behavior")
+	}
+	if _, err := Compile(`jsonx:"wrapperUnknown=ignore"`, typ); err == nil {
+		t.Error("accepted wrapper option without a wrapper")
+	}
+}

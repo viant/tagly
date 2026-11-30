@@ -20,19 +20,21 @@ type InputDomain struct {
 	Boolean, String, Integer, Number, Array, Object, Null bool
 	// Wrapper admits an object whose required, nonnull named member contains
 	// the destination array. It is distinct from an objectToSlice record.
-	Wrapper          string
-	IntegerValues    []json.Number
-	StringValues     []string
-	Minimum, Maximum *json.Number
+	Wrapper               string
+	WrapperIgnoresUnknown bool
+	IntegerValues         []json.Number
+	StringValues          []string
+	Minimum, Maximum      *json.Number
 }
 
 // Policy is immutable after compilation and safe for concurrent use.
 type Policy struct {
-	conversion    string
-	omitNull      bool
-	lastDuplicate bool
-	wrapper       string
-	arrayType     reflect.Type
+	conversion           string
+	omitNull             bool
+	lastDuplicate        bool
+	wrapper              string
+	ignoreWrapperUnknown bool
+	arrayType            reflect.Type
 }
 
 // Compile preserves unknown jsonx options for compatibility with other owners.
@@ -50,6 +52,8 @@ func Compile(tag reflect.StructTag, typ reflect.Type) (*Policy, error) {
 			option = "wrapper"
 		}
 		switch option {
+		case "wrapperUnknown=ignore":
+			p.ignoreWrapperUnknown = true
 		case "duplicate=last":
 			p.lastDuplicate = true
 		case "null=omit":
@@ -60,6 +64,9 @@ func Compile(tag reflect.StructTag, typ reflect.Type) (*Policy, error) {
 			}
 			p.conversion = option
 		}
+	}
+	if p.ignoreWrapperUnknown && p.wrapper == "" {
+		return nil, fmt.Errorf("jsonx wrapperUnknown requires a named wrapper")
 	}
 	if !p.Active() {
 		return p, nil
@@ -139,6 +146,17 @@ func (p *Policy) Active() bool {
 // Apply converts one admitted field value, before typed assignment/presence.
 // An omitted null never reaches the destination; a conversion-produced null does.
 func (p *Policy) Apply(raw []byte) ([]byte, bool, error) {
+	return p.apply(raw, false)
+}
+
+// ApplyStrict rejects unknown wrapper members even when a tag allows them.
+// It lets a transport enforce its existing unknown-field policy before the
+// wrapper is reduced to its typed array.
+func (p *Policy) ApplyStrict(raw []byte) ([]byte, bool, error) {
+	return p.apply(raw, true)
+}
+
+func (p *Policy) apply(raw []byte, strict bool) ([]byte, bool, error) {
 	if !p.Active() {
 		return raw, false, nil
 	}
@@ -160,7 +178,7 @@ func (p *Policy) Apply(raw []byte) ([]byte, bool, error) {
 		}
 		return strconv.AppendInt(nil, int64(id), 10), false, nil
 	case "wrapper":
-		return p.unwrapArray(raw)
+		return p.unwrapArray(raw, strict)
 	case "objectToSlice":
 		if len(token) == 0 || !json.Valid(token) {
 			return fail()
@@ -277,7 +295,7 @@ func (p *Policy) Apply(raw []byte) ([]byte, bool, error) {
 // unwrapArray normalizes the explicit envelope before native decoding and
 // presence. Sequential decoding into one destination preserves Go JSON struct
 // semantics, including slice reuse and null integer elements in duplicate keys.
-func (p *Policy) unwrapArray(raw []byte) ([]byte, bool, error) {
+func (p *Policy) unwrapArray(raw []byte, strict bool) ([]byte, bool, error) {
 	token := bytes.TrimSpace(raw)
 	if len(token) == 0 || !json.Valid(token) {
 		return nil, false, fmt.Errorf("invalid JSON input for jsonx wrapper=%s", p.wrapper)
@@ -298,12 +316,16 @@ func (p *Policy) unwrapArray(raw []byte) ([]byte, bool, error) {
 		if err != nil {
 			return nil, false, err
 		}
-		if !strings.EqualFold(key.(string), p.wrapper) {
+		matches := strings.EqualFold(key.(string), p.wrapper)
+		if !matches && (strict || !p.ignoreWrapperUnknown) {
 			return nil, false, &WrapperError{kind: wrapperUnknownMember, member: key.(string)}
 		}
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
 			return nil, false, err
+		}
+		if !matches {
+			continue
 		}
 		// Validate each occurrence, not only the last: an overwritten invalid
 		// member must not become accepted. Record/custom decoders are excluded
@@ -313,7 +335,7 @@ func (p *Policy) unwrapArray(raw []byte) ([]byte, bool, error) {
 		}
 	}
 	if selected.Elem().IsNil() {
-		return nil, false, &WrapperError{kind: wrapperRequiredMember, member: p.wrapper}
+		return nil, false, &WrapperError{kind: wrapperRequiredMember, member: p.wrapper, openEnvelope: p.ignoreWrapperUnknown}
 	}
 	result, err := json.Marshal(selected.Elem().Interface())
 	return result, false, err
@@ -337,6 +359,7 @@ func (p *Policy) InputDomain() InputDomain {
 		d.Number = true
 	case "wrapper":
 		d.Wrapper = p.wrapper
+		d.WrapperIgnoresUnknown = p.ignoreWrapperUnknown
 		d.Array = true
 	case "objectToSlice":
 		d.Object = true
