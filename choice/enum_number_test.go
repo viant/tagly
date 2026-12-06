@@ -2,6 +2,7 @@ package choice
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -52,5 +53,28 @@ func TestGoJayIntRequiresClosedStringScalar(t *testing.T) {
 		if _, err := ParseEnum(tc.tag, tc.typ); err == nil {
 			t.Errorf("accepted %s on %v", tc.tag, tc.typ)
 		}
+	}
+}
+
+func TestIntOrFloat64ScalarInput(t *testing.T) {
+	plan, err := ParseEnum(pacingAliasTag+` enumNumber:"intOrFloat64"`, reflect.TypeOf((*pacingAlias)(nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ raw, want string }{
+		{"-0", `"ASAP"`}, {"0e0", `"ASAP"`}, {"1e-6000", `"ASAP"`}, {"10e-1", `"SPEND_EVENLY"`}, {"0.1e1", `"SPEND_EVENLY"`}, {"100e-2", `"SPEND_EVENLY"`}, {"1.0", `"SPEND_EVENLY"`}, {"1.0000000000000001", `"SPEND_EVENLY"`}, {"0.99999999999999999", `"SPEND_EVENLY"`}, {"1." + strings.Repeat("0", 2000), `"SPEND_EVENLY"`}, {"null", "null"}, {`"Even"`, `"SPEND_EVENLY"`}, {`"0"`, `"ASAP"`},
+	} {
+		got, err := plan.DecodeJSON([]byte(tc.raw))
+		if err != nil || string(got) != tc.want {
+			t.Errorf("%s: got %s %v; want %s", tc.raw, got, err, tc.want)
+		}
+	}
+	for _, raw := range []string{"-0.0", "-0e0", "-1e-6000", "5e-324", "1.0000000000000002", "0.9999999999999999", "2", "1.5", "0.5", "-0.5", "1e100000", "9223372036854775807", "-9223372036854775808", "9223372036854775808", "18446744073709551616", "01", ".0", "1 0", "true", "{}", "[]"} {
+		if _, err := plan.DecodeJSON([]byte(raw)); err == nil {
+			t.Errorf("accepted %s", raw)
+		}
+	}
+	if !strings.Contains(plan.InputDomain().NumberDescription, "binary64") || plan.WireType(false) != "string" {
+		t.Fatal("wrong discovery contract")
 	}
 }

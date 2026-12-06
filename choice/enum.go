@@ -50,7 +50,7 @@ type Enum struct {
 	trimSpace           bool
 	rejectNull          bool
 	integerPassthrough  bool
-	gojayInt            bool
+	numberPolicy        string
 	unknownString       *json.Number
 	unknownInteger      *json.Number
 	union               *scalarUnionPolicy
@@ -166,7 +166,10 @@ func parseScalarEnum(tag reflect.StructTag, t reflect.Type) (*Enum, error) {
 		return nil, fmt.Errorf("enum requires a storage type")
 	}
 	if hasNumber {
-		if numberPolicy != "gojayInt" {
+		if numberPolicy == "intOrFloat64" && base.PkgPath() == "" {
+			return nil, fmt.Errorf("intOrFloat64 requires a named string type")
+		}
+		if numberPolicy != "gojayInt" && numberPolicy != "intOrFloat64" {
 			return nil, fmt.Errorf("unsupported enumNumber %q", numberPolicy)
 		}
 		if base.Kind() != reflect.String || tag.Get("enumAccept") != string(Scalar) ||
@@ -197,7 +200,7 @@ func parseScalarEnum(tag reflect.StructTag, t reflect.Type) (*Enum, error) {
 	if len(values) == 0 {
 		return nil, fmt.Errorf("enum representation requires choice declarations")
 	}
-	result := &Enum{Type: base, rejectNull: hasNull, gojayInt: hasNumber}
+	result := &Enum{Type: base, rejectNull: hasNull, numberPolicy: numberPolicy}
 	if tag.Get("enumAccept") == string(Scalar) {
 		result.Accept = Scalar
 	} else {
@@ -222,6 +225,12 @@ func parseScalarEnum(tag reflect.StructTag, t reflect.Type) (*Enum, error) {
 			code, err = ordinal(value)
 			if err != nil {
 				return nil, err
+			}
+		}
+		if numberPolicy == "intOrFloat64" {
+			id, err := strconv.ParseInt(code.String(), 10, 64)
+			if err != nil || code.String() != strconv.FormatInt(id, 10) {
+				return nil, fmt.Errorf("intOrFloat64 requires canonical signed int64 ordinals, got %q", code)
 			}
 		}
 		if seenOrd[string(code)] || seenLiteral[label] {

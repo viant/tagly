@@ -309,12 +309,16 @@ func (e *Enum) InputDomain() *InputDomain {
 	for _, entry := range e.Entries {
 		result.Integers = append(result.Integers, entry.Ordinal)
 	}
-	if e.gojayInt {
+	if e.numberPolicy != "" {
 		ids := make([]string, len(result.Integers))
 		for i, id := range result.Integers {
 			ids[i] = id.String()
 		}
-		result.NumberDescription = "Numeric tokens use GoJay integer conversion. Accepted IDs after conversion: " + strings.Join(ids, ", ") + "."
+		if e.numberPolicy == "gojayInt" {
+			result.NumberDescription = "Numeric tokens use GoJay integer conversion. Accepted IDs after conversion: " + strings.Join(ids, ", ") + "."
+		} else {
+			result.NumberDescription = "Integer tokens use signed 64-bit values. Decimal or exponent tokens use their finite binary64 value formatted as a decimal. Accepted IDs after conversion: " + strings.Join(ids, ", ") + "."
+		}
 	}
 	if result.OpenStrings {
 		return result
