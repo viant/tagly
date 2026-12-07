@@ -14,7 +14,7 @@ const booleanEnumTag reflect.StructTag = `choice:"0:false" choice:"1:true" enumA
 type booleanFlag int8
 
 func TestBooleanEnumStorageAndWire(t *testing.T) {
-	for _, typ := range []reflect.Type{reflect.TypeFor[int](), reflect.TypeFor[int8](), reflect.TypeFor[int16](), reflect.TypeFor[int32](), reflect.TypeFor[int64](), reflect.TypeFor[uint](), reflect.TypeFor[uint8](), reflect.TypeFor[uint16](), reflect.TypeFor[uint32](), reflect.TypeFor[uint64](), reflect.TypeFor[*booleanFlag]()} {
+	for _, typ := range []reflect.Type{testTypeFor[int](), testTypeFor[int8](), testTypeFor[int16](), testTypeFor[int32](), testTypeFor[int64](), testTypeFor[uint](), testTypeFor[uint8](), testTypeFor[uint16](), testTypeFor[uint32](), testTypeFor[uint64](), testTypeFor[*booleanFlag]()} {
 		plan, err := ParseEnum(booleanEnumTag, typ)
 		if err != nil {
 			t.Fatal(typ, err)
@@ -71,7 +71,7 @@ func TestBooleanEnumStorageAndWire(t *testing.T) {
 			t.Fatal(got, err)
 		}
 	}
-	strict, err := ParseEnum(booleanEnumTag+` enumNull:"reject"`, reflect.TypeFor[*int]())
+	strict, err := ParseEnum(booleanEnumTag+` enumNull:"reject"`, testTypeFor[*int]())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,17 +85,17 @@ func TestBooleanEnumStorageAndWire(t *testing.T) {
 
 func TestBooleanEnumDeclarations(t *testing.T) {
 	for _, choice := range []reflect.StructTag{`choice:"false" choice:"true"`, `choice:"0:true" choice:"1:false"`, `choice:"0:false"`, `choice:"0:false" choice:"2:true"`, `choice:"0:false" choice:"1:true" choice:"2:other"`, `choice:"00:false" choice:"1:true"`} {
-		if _, err := ParseEnum(choice+` enumStyle:"boolean"`, reflect.TypeFor[int]()); err == nil {
+		if _, err := ParseEnum(choice+` enumStyle:"boolean"`, testTypeFor[int]()); err == nil {
 			t.Fatal(choice)
 		}
 	}
-	for _, typ := range []reflect.Type{reflect.TypeFor[string](), reflect.TypeFor[bool](), reflect.TypeFor[float64](), reflect.TypeFor[ScalarValue]()} {
+	for _, typ := range []reflect.Type{testTypeFor[string](), testTypeFor[bool](), testTypeFor[float64](), testTypeFor[ScalarValue]()} {
 		if _, err := ParseEnum(booleanEnumTag, typ); err == nil {
 			t.Fatal(typ)
 		}
 	}
 	for _, policy := range []reflect.StructTag{` enumAlias:"0:no"`, ` enumCase:"fold"`, ` enumTrim:"space"`, ` enumInteger:"passthrough"`, ` enumUnknownString:"0"`, ` enumUnknownInteger:"0"`, ` enumOutputAlias:"0:no"`, ` enumOutputUnknown:"reject"`} {
-		if _, err := ParseEnum(booleanEnumTag+policy, reflect.TypeFor[int]()); err == nil {
+		if _, err := ParseEnum(booleanEnumTag+policy, testTypeFor[int]()); err == nil {
 			t.Fatal(policy)
 		}
 	}
@@ -110,7 +110,7 @@ func TestBooleanEnumDeclarations(t *testing.T) {
 		{`enumAccept:"ordinal" enumStyle:"boolean"`, `1`, `1`, true},
 		{`enumAccept:"scalar" enumStyle:"boolean" enumAlias:"1:yes"`, `"yes"`, `1`, true},
 	} {
-		plan, err := ParseEnum(`choice:"0:false" choice:"1:true" `+tc.tag, reflect.TypeFor[int]())
+		plan, err := ParseEnum(`choice:"0:false" choice:"1:true" `+tc.tag, testTypeFor[int]())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +126,7 @@ func TestBooleanEnumDeclarations(t *testing.T) {
 }
 
 func TestBooleanEnumConcurrentPlan(t *testing.T) {
-	plan, err := ParseEnum(booleanEnumTag, reflect.TypeFor[int]())
+	plan, err := ParseEnum(booleanEnumTag, testTypeFor[int]())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestBooleanEnumConcurrentPlan(t *testing.T) {
 }
 
 func BenchmarkBooleanEnumWarm(b *testing.B) {
-	plan, err := ParseEnum(booleanEnumTag, reflect.TypeFor[int]())
+	plan, err := ParseEnum(booleanEnumTag, testTypeFor[int]())
 	if err != nil {
 		b.Fatal(err)
 	}

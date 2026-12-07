@@ -13,21 +13,21 @@ func TestHasEnumNestedCollection(t *testing.T) {
 		Deals []deal `json:"deals"`
 	}
 	for i := 0; i < 2; i++ {
-		if !HasEnum(reflect.TypeFor[input]()) {
+		if !HasEnum(testTypeFor[input]()) {
 			t.Fatal("nested MCP collection must select native enum decoding")
 		}
 	}
 	type legacy struct {
 		Channels []string `json:"channels" mcpEnum:"true" choice:"DISPLAY"`
 	}
-	if HasEnum(reflect.TypeFor[legacy]()) {
+	if HasEnum(testTypeFor[legacy]()) {
 		t.Fatal("ordinary collection choices must retain legacy codec")
 	}
 }
 
 func TestExplicitCollectionEnumUsesOwningCodec(t *testing.T) {
 	tag := reflect.StructTag(`mcpEnum:"true" enumAccept:"literal" choice:"DISPLAY" choice:"VIDEO"`)
-	enumeration, err := ParseEnum(tag, reflect.TypeFor[[]string]())
+	enumeration, err := ParseEnum(tag, testTypeFor[[]string]())
 	if err != nil || enumeration == nil {
 		t.Fatalf("compile: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestExplicitCollectionEnumUsesOwningCodec(t *testing.T) {
 			t.Fatalf("accepted %s", raw)
 		}
 	}
-	if constraint, err := Parse(tag, reflect.TypeFor[[]string]()); err != nil || constraint != nil {
+	if constraint, err := Parse(tag, testTypeFor[[]string]()); err != nil || constraint != nil {
 		t.Fatalf("scalar validation must retain collection codec ownership: %v", err)
 	}
 }

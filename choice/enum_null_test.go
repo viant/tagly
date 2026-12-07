@@ -8,7 +8,7 @@ import (
 )
 
 func TestEnumNullRejectionIsOptIn(t *testing.T) {
-	for _, typ := range []reflect.Type{reflect.TypeFor[int](), reflect.TypeFor[*int](), reflect.TypeFor[string]()} {
+	for _, typ := range []reflect.Type{testTypeFor[int](), testTypeFor[*int](), testTypeFor[string]()} {
 		for _, reject := range []bool{false, true} {
 			tag := reflect.StructTag(`choice:"0:ASAP" choice:"1:SPEND_EVENLY" enumAccept:"literal" enumStyle:"literal"`)
 			if reject {
@@ -56,7 +56,7 @@ func TestEnumNullRejectionIsOptIn(t *testing.T) {
 }
 
 func TestEnumNullScalarUnionPolicy(t *testing.T) {
-	for _, typ := range []reflect.Type{reflect.TypeFor[ScalarValue](), reflect.TypeFor[*ScalarValue]()} {
+	for _, typ := range []reflect.Type{testTypeFor[ScalarValue](), testTypeFor[*ScalarValue]()} {
 		plan, err := ParseEnum(`choice:"1:ONE" enumAccept:"scalar" enumStyle:"scalar" enumNull:"reject" enumEmpty:"null" enumZero:"null"`, typ)
 		if err != nil {
 			t.Fatal(err)
@@ -101,7 +101,7 @@ func TestEnumNullDeclarationValidation(t *testing.T) {
 		`choice:"ZERO" enumNull:"ignore"`,
 		`enumNull:"reject"`,
 	} {
-		if _, err := ParseEnum(tag, reflect.TypeFor[int]()); err == nil {
+		if _, err := ParseEnum(tag, testTypeFor[int]()); err == nil {
 			t.Fatalf("accepted invalid declaration %s", tag)
 		}
 	}

@@ -8,7 +8,7 @@ import (
 )
 
 func TestCollectionNullRuleIsInputOnly(t *testing.T) {
-	plan, err := ParseEnum(`mcpEnum:"true" choice:"DISPLAY" enumAccept:"literal" enumNull:"reject"`, reflect.TypeFor[[]string]())
+	plan, err := ParseEnum(`mcpEnum:"true" choice:"DISPLAY" enumAccept:"literal" enumNull:"reject"`, testTypeFor[[]string]())
 	if err != nil || plan == nil {
 		t.Fatal(plan, err)
 	}
@@ -109,4 +109,9 @@ func TestMCPCollectionGateAndScalarCompatibility(t *testing.T) {
 	if constraint, err := Parse(`mcpEnum:"true" choice:"DISPLAY" enumAccept:"literal"`, reflect.TypeOf([]string{})); err != nil || constraint != nil {
 		t.Fatal(err)
 	}
+}
+
+// testTypeFor returns the type of T on the module’s minimum Go version.
+func testTypeFor[T any]() reflect.Type {
+	return reflect.TypeOf((*T)(nil)).Elem()
 }

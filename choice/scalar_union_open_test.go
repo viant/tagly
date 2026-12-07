@@ -9,7 +9,7 @@ import (
 const openUnionTag reflect.StructTag = `enumAccept:"scalar" enumStyle:"scalar" enumInteger:"passthrough" enumUnknownString:"preserve"`
 
 func TestScalarUnionWithoutChoicesUsesExistingOpenPolicies(t *testing.T) {
-	for _, typ := range []reflect.Type{reflect.TypeFor[ScalarValue](), reflect.TypeFor[*ScalarValue]()} {
+	for _, typ := range []reflect.Type{testTypeFor[ScalarValue](), testTypeFor[*ScalarValue]()} {
 		plan, err := ParseEnum(openUnionTag, typ)
 		if err != nil {
 			t.Fatal(err)
@@ -56,7 +56,7 @@ func TestScalarUnionWithoutChoicesRetainsIndependentPolicies(t *testing.T) {
 		{`enumAccept:"scalar" enumStyle:"scalar" enumInteger:"passthrough"`, `99`, `"99"`},
 		{`enumAccept:"scalar" enumStyle:"scalar" enumUnknownString:"preserve"`, `"99"`, `99`},
 	} {
-		plan, err := ParseEnum(tc.tag, reflect.TypeFor[ScalarValue]())
+		plan, err := ParseEnum(tc.tag, testTypeFor[ScalarValue]())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +72,7 @@ func TestScalarUnionWithoutChoicesRetainsIndependentPolicies(t *testing.T) {
 		`enumAccept:"scalar" enumStyle:"scalar" enumInteger:"loose"`,
 		`enumAccept:"scalar" enumStyle:"scalar" enumInteger:"passthrough" enumAlias:"1:one"`,
 	} {
-		if _, err := ParseEnum(tag, reflect.TypeFor[ScalarValue]()); err == nil {
+		if _, err := ParseEnum(tag, testTypeFor[ScalarValue]()); err == nil {
 			t.Fatalf("accepted invalid open declaration %s", tag)
 		}
 	}
